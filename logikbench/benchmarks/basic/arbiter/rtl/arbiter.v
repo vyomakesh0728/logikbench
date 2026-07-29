@@ -7,21 +7,17 @@
 module arbiter #(parameter N = 16)
    (
     input [N-1:0]      request, // request inputs, [0] is highest priority
-    output reg [N-1:0] grant    // one hot grant vector
+    output wire [N-1:0] grant   // one hot grant vector
     );
 
-   integer i;
-   reg     already_granted;
+   genvar i;
 
-   always @(*) begin
-      grant = {N{1'b0}};
-      already_granted = 0;
-      for (i = 0; i < N; i = i + 1) begin
-         if (!already_granted && request[i]) begin
-            grant[i] = 1'b1;
-            already_granted = 1'b1;
-         end
+   assign grant[0] = request[0];
+
+   generate
+      for (i = 1; i < N; i = i + 1) begin : gen_grant
+         assign grant[i] = request[i] & ~(|request[i-1:0]);
       end
-   end
+   endgenerate
 
 endmodule

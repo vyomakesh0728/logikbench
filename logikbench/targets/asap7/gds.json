@@ -1,0 +1,36 @@
+{
+  "default": {
+    "clock_ns": 0.2,
+    "density_percent": 10,
+    "mainlib": null,
+    "clear_asiclibs": false,
+    "driver_cell": null,
+    "driver_pin": "Y",
+    "buffer_inputs": false,
+    "buffer_outputs": false,
+    "pin_swap": true,
+    "gate_cloning": true,
+    "recover_power": false,
+    "runner_image": "ghcr.io/siliconcompiler/sc_runner@sha256:59993e45c6294a2b9bb93fc1a5b7b54fbcf9e76f0230e11b469609081e06ddb8"
+  },
+  "chips": {
+    "basic/arbiter": {
+      "mainlib": "asap7sc7p5t_slvt",
+      "clear_asiclibs": true,
+      "driver_cell": "BUFx2_ASAP7_75t_SL",
+      "reason": "SLVT closes the four-level priority path at 5 GHz."
+    },
+    "basic/bin2gray": {
+      "buffer_outputs": true,
+      "reason": "Output buffers fix hold on the direct MSB feedthrough."
+    },
+    "basic/bin2prio": {
+      "clock_ns": 0.38,
+      "mainlib": "asap7sc7p5t_slvt",
+      "clear_asiclibs": true,
+      "driver_cell": "BUFx2_ASAP7_75t_SL",
+      "buffer_outputs": true,
+      "reason": "A logarithmic prefix and SLVT close at 2.63 GHz; output buffers protect hold."
+    }
+  }
+}

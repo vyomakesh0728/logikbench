@@ -6,27 +6,46 @@
 
 module bin2prio #(parameter DW = 64)
    (
-    input [DW-1:0]      in,   // binary input vector
-    output reg [DW-1:0] out,  // one hot output
-    output reg          valid // input vector!=0
+    input [DW-1:0]       in,   // binary input vector
+    output wire [DW-1:0] out,  // one hot output
+    output wire          valid // input vector!=0
     );
 
 
-   integer i;
-   reg     found;
+   wire [DW-1:0] spread;
 
-   always @(*) begin
-      out   = {DW{1'b0}};
-      valid = 0;
-      found = 0;
+   bin2prio_spread #(.DW(DW)) u_spread
+     (
+      .in                       (in),
+      .out                      (spread)
+      );
 
-      for (i = DW-1; i >= 0; i = i - 1) begin
-         if (!found && in[i]) begin
-            out[i] = 1'b1;
-            valid  = 1;
-            found  = 1;
-         end
+   assign out = spread & ~(spread >> 1);
+   assign valid = spread[0];
+
+endmodule
+
+module bin2prio_spread #(parameter DW = 64, parameter SHIFT = 1)
+   (
+    input [DW-1:0]       in,
+    output wire [DW-1:0] out
+    );
+
+   wire [DW-1:0] next_level;
+
+   assign next_level = in | (in >> SHIFT);
+
+   generate
+      if (SHIFT < DW) begin : gen_next
+         bin2prio_spread #(.DW(DW), .SHIFT(SHIFT * 2)) u_next
+           (
+            .in                       (next_level),
+            .out                      (out)
+            );
       end
-   end
+      else begin : gen_done
+         assign out = in;
+      end
+   endgenerate
 
 endmodule

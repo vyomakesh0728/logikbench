@@ -18,6 +18,9 @@ __version__ = "{version}"
 [tool.setuptools]
 include-package-data = true
 
+[tool.setuptools.package-data]
+logikbench = ["targets/asap7/gds.json"]
+
 [tool.setuptools.exclude-package-data]
 # never ship the collected results / dashboard databases (the results/ tree)
 # inside the wheel. Scoped to that directory so other package data still ships
