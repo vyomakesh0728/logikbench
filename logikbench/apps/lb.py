@@ -13,6 +13,7 @@ from itertools import product
 import psutil
 
 import logikbench as lb
+from logikbench.gds import inspect_gds, run_gds
 from concurrent.futures import (
     ProcessPoolExecutor, as_completed, wait, FIRST_COMPLETED)
 
@@ -1001,6 +1002,44 @@ def resolve_sta_tokens(args):
     return tokens
 
 
+def run_gds_command(args):
+    worklist = make_worklist(args)
+    check_worklist(args, worklist)
+    if len(worklist) != 1:
+        print("error: gds requires exactly one benchmark", file=sys.stderr)
+        return 2
+    group, design_class, _ = worklist[0]
+    try:
+        run_gds(
+            design_class,
+            group,
+            build_root=args.builddir,
+            clock_ns=args.clk,
+            config_override=args.config,
+            timeout=args.timeout,
+            verbose=args.verbose,
+        )
+    except Exception as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def run_inspect_gds_command(args):
+    try:
+        report = inspect_gds(
+            args.gds,
+            args.top,
+            output_path=args.output,
+            runner_image=args.image,
+        )
+    except Exception as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0
+
+
 def main():
 
     #################################################
@@ -1011,8 +1050,11 @@ def main():
 LogikBench commandline runner.
 """, formatter_class=argparse.RawDescriptionHelpFormatter)
 
-    sub = parser.add_subparsers(dest="command", required=False,
-                                metavar="{lint,sim,syn,pnr,sta}")
+    sub = parser.add_subparsers(
+        dest="command",
+        required=False,
+        metavar="{lint,sim,syn,pnr,sta,gds,inspect-gds}",
+    )
 
     # ---- lint: static-analyze benchmark RTL, RTL-only ----
     lint_p = sub.add_parser("lint", help="Lint benchmarks",
@@ -1107,6 +1149,49 @@ LogikBench commandline runner.
     sta_p.add_argument('--clk', type=float, default=None, metavar="PERIOD",
                        help="Clock period in ns (default: each PDK's tech.tcl)")
 
+    # ---- gds: strict single-chip RTL-to-GDS signoff on ASAP7 ----
+    gds_p = sub.add_parser(
+        "gds",
+        help="Run strict RTL-to-GDS signoff",
+        formatter_class=LbHelpFormatter,
+    )
+    gds_p.add_argument("-g", "--group", nargs=1, choices=ALL_GROUPS,
+                       default=["basic"], metavar="GROUP",
+                       help="Benchmark group (default: basic)")
+    gds_p.add_argument("-n", "--name", nargs=1, required=True,
+                       metavar="NAME", help="One benchmark name")
+    gds_p.add_argument("-b", dest="builddir", default="build/gds",
+                       metavar="DIR",
+                       help="GDS build root (default: build/gds)")
+    gds_p.add_argument("--clk", type=float, default=None, metavar="PERIOD",
+                       help="Clock period in ns (default: 0.2 ns / 5 GHz)")
+    gds_p.add_argument("--config", metavar="JSON",
+                       help="Flat JSON file overriding effective settings")
+    gds_p.add_argument("--timeout", type=float, default=7200, metavar="SEC",
+                       help="Per-step timeout in seconds (default: 7200)")
+    gds_p.add_argument("-v", "--verbose", action="store_true",
+                       help="Show full SiliconCompiler logs and summary")
+
+    # ---- inspect-gds: independent KLayout stream inspection ----
+    inspect_p = sub.add_parser(
+        "inspect-gds",
+        help="Inspect a GDS stream with KLayout",
+        formatter_class=LbHelpFormatter,
+    )
+    inspect_p.add_argument("gds", metavar="GDS", help="GDS file to inspect")
+    inspect_p.add_argument("--top", required=True, metavar="CELL",
+                           help="Expected top-cell name")
+    inspect_p.add_argument("-o", "--output", metavar="JSON",
+                           help="Inspection report output path")
+    inspect_p.add_argument(
+        "--image",
+        default=(
+            "ghcr.io/siliconcompiler/sc_runner@sha256:"
+            "59993e45c6294a2b9bb93fc1a5b7b54fbcf9e76f0230e11b469609081e06ddb8"
+        ),
+        help="Docker image containing KLayout",
+    )
+
     args = parser.parse_args()
 
     #################################################
@@ -1129,6 +1214,10 @@ LogikBench commandline runner.
         return run_target_task("pnr", resolve_pnr_tokens(args), args)
     if args.command == "sta":
         return run_target_task("sta", resolve_sta_tokens(args), args)
+    if args.command == "gds":
+        return run_gds_command(args)
+    if args.command == "inspect-gds":
+        return run_inspect_gds_command(args)
 
     return 0
 

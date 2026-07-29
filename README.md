@@ -156,6 +156,49 @@ from that cached netlist instead of re-synthesizing. A cache miss (or stale
 netlist) errors with a "run `lb syn` first" hint. `sim` and `lint` work
 straight off the RTL and need no netlist.
 
+### Strict RTL-to-GDS pipeline
+
+`lb gds` runs one benchmark from fresh RTL through synthesis, OpenROAD
+placement and routing, extracted timing, GDS writing, and independent KLayout
+inspection. It currently targets ASAP7 with a default 0.2 ns period (5 GHz)
+and uses the SiliconCompiler Docker runner:
+
+```bash
+lb gds -g basic -n band
+lb gds -g basic -n bin2gray
+```
+
+The command fails unless setup and hold slack are both positive and all of the
+following are zero: setup and hold TNS, final detailed-route DRCs, antenna net
+and pin violations, electrical DRVs, floating nets, and overdriven nets. It
+also requires connected VDD and VSS shapes and a structurally valid GDS with
+the expected top cell. The zero-DRC gate is OpenROAD's final routed-database
+check. KLayout independently validates the stream structure, but this command
+does not replace foundry-deck GDS DRC or LVS.
+
+Measured chip-specific fixes are visible in
+`logikbench/targets/asap7/gds.json`. Command-line clock and flat JSON settings
+can override those values:
+
+```bash
+lb gds -g basic -n bin2gray --clk 0.2 --config my_settings.json
+```
+
+Final artifacts are written under
+`build/gds/asap7/<group>/<chip>/final/`, including the decompressed GDS,
+placement and routing images, effective configuration, signoff report,
+KLayout inspection report, persistent optimization attempts, and a detailed
+viewer-compatible stage-by-stage JSONL trajectory.
+
+Inspect any standalone stream with the same KLayout tool:
+
+```bash
+lb inspect-gds build/gds/asap7/basic/bin2gray/final/bin2gray.gds \
+  --top bin2gray
+```
+
+Unlike `lb pnr`, which reuses the synthesis cache and stops at detailed route,
+`lb gds` is a strict single-chip artifact and signoff pipeline.
 
 ### FPGA Targets
 
